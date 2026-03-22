@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hvor mange ægteskaber holder? — Danmarks Statistik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --border: #1e1e2a;
+    --text: #e8e6e1; --text-dim: #7a7872; --text-muted: #4a4a52;
+    --accent: #f0c040; --accent2: #e07030;
+    --serif: 'DM Serif Display', Georgia, serif;
+    --sans: 'IBM Plex Sans', -apple-system, sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:var(--sans); min-height:100vh; overflow-x:hidden; }
+  .page { max-width:1100px; margin:0 auto; padding:60px 40px 80px; }
+
+  .header { margin-bottom:48px; opacity:0; transform:translateY(30px); animation:fadeUp 1s cubic-bezier(.16,1,.3,1) .2s forwards; }
+  .eyebrow { font-family:var(--mono); font-size:11px; font-weight:500; letter-spacing:3px; text-transform:uppercase; color:var(--accent); margin-bottom:20px; display:flex; align-items:center; gap:12px; }
+  .eyebrow::before { content:''; width:32px; height:1px; background:var(--accent); }
+  h1 { font-family:var(--serif); font-size:clamp(32px,5vw,58px); font-weight:400; line-height:1.08; margin-bottom:18px; max-width:700px; }
+  h1 em { font-style:italic; color:var(--accent); }
+  .subtitle { font-size:15px; font-weight:300; line-height:1.7; color:var(--text-dim); max-width:640px; }
+  .subtitle strong { color:var(--text); font-weight:500; }
+
+  .chart-section { position:relative; opacity:0; transform:translateY(40px); animation:fadeUp 1s cubic-bezier(.16,1,.3,1) .5s forwards; }
+  .chart-container { position:relative; width:100%; aspect-ratio:16/7; min-height:420px; }
+  .chart-container svg { width:100%; height:100%; overflow:visible; }
+
+  .y-label,.x-label { font-family:var(--mono); font-size:10.5px; fill:var(--text-muted); }
+  .grid-line { stroke:var(--border); stroke-width:.5; }
+  .data-line { fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:4000; stroke-dashoffset:4000; animation:drawLine 3s cubic-bezier(.25,.1,.25,1) .8s forwards; }
+  .line-main { stroke:var(--accent); filter:drop-shadow(0 0 8px #f0c04044); }
+  .area-fill { opacity:0; animation:fadeIn 1.2s ease 2.2s forwards; }
+
+  .ann-group { opacity:0; }
+  .ann-line-svg { stroke:var(--text-dim); stroke-width:.7; stroke-dasharray:3 3; }
+  .ann-dot { filter:drop-shadow(0 0 4px #f0c04066); }
+
+  .tooltip { position:absolute; pointer-events:none; background:#16161fee; border:1px solid var(--border); border-radius:10px; padding:14px 18px; opacity:0; transition:opacity .12s,transform .12s; transform:translateY(4px); z-index:10; backdrop-filter:blur(16px); min-width:200px; }
+  .tooltip.visible { opacity:1; transform:translateY(0); }
+  .tooltip-year { font-family:var(--mono); font-size:11px; color:var(--accent); letter-spacing:1.5px; margin-bottom:6px; }
+  .tooltip-value { font-family:var(--mono); font-size:22px; font-weight:500; margin-bottom:4px; }
+  .tooltip-detail { font-size:11px; color:var(--text-dim); line-height:1.5; }
+  .hover-line { stroke:var(--text-muted); stroke-width:.5; stroke-dasharray:3 3; opacity:0; transition:opacity .12s; }
+  .hover-dot { fill:var(--accent); stroke:var(--bg); stroke-width:3; opacity:0; transition:opacity .12s; filter:drop-shadow(0 0 6px #f0c04066); }
+
+  .caveat-banner { margin-top:28px; padding:16px 20px; background:linear-gradient(135deg,#1a1612,#161218); border:1px solid #2a2218; border-radius:10px; font-size:12.5px; line-height:1.7; color:var(--text-dim); opacity:0; animation:fadeUp .7s ease 2.8s forwards; }
+  .caveat-banner strong { color:var(--accent2); font-weight:500; }
+
+  .insight-strip { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1px; margin-top:36px; opacity:0; animation:fadeUp .8s ease 3s forwards; }
+  .insight-card { background:var(--surface); padding:22px 20px; position:relative; overflow:hidden; }
+  .insight-card:first-child { border-radius:12px 0 0 12px; }
+  .insight-card:last-child { border-radius:0 12px 12px 0; }
+  .insight-card::before { content:''; position:absolute; top:0;left:0;right:0; height:2px; background:var(--accent); opacity:.35; }
+  .insight-number { font-family:var(--mono); font-size:26px; font-weight:500; color:var(--accent); margin-bottom:5px; }
+  .insight-desc { font-size:12px; color:var(--text-dim); line-height:1.5; }
+
+  .source { margin-top:40px; padding-top:20px; border-top:1px solid var(--border); font-size:11px; font-weight:300; color:var(--text-muted); line-height:1.7; opacity:0; animation:fadeIn 1s ease 3.2s forwards; }
+  .source a { color:var(--text-dim); text-decoration:none; border-bottom:1px solid var(--border); }
+
+  .ambient-glow { position:fixed; top:-200px; right:-200px; width:600px; height:600px; background:radial-gradient(circle,#f0c04008 0%,transparent 70%); pointer-events:none; z-index:-1; }
+
+  @keyframes fadeUp { to { opacity:1; transform:translateY(0); } }
+  @keyframes fadeIn { to { opacity:1; } }
+  @keyframes drawLine { to { stroke-dashoffset:0; } }
+
+  @media(max-width:768px) {
+    .page { padding:32px 16px 50px; }
+    .chart-container { aspect-ratio:4/3; min-height:340px; }
+    .insight-strip { grid-template-columns:1fr; }
+    .insight-card { border-radius:0!important; }
+    .insight-card:first-child { border-radius:12px 12px 0 0!important; }
+    .insight-card:last-child { border-radius:0 0 12px 12px!important; }
+  }
+</style>
+</head>
+<body>
+<div class="ambient-glow"></div>
+<div class="page">
+  <header class="header">
+    <div class="eyebrow">Danmarks Statistik &middot; OPLAEGT &middot; Observeret pr. 2023</div>
+    <h1>Hvor mange &aelig;gteskaber <em>holder?</em></h1>
+    <p class="subtitle">
+      For hvert vielsesår (1970&ndash;2021) vises andelen af par der <strong>ikke er skilt pr. 2023</strong> &mdash;
+      beregnet som <em>stadig gift &divide; (stadig gift + skilt)</em>.
+      D&oslash;dsfald er fjernet fra b&aring;de t&aelig;ller og n&aelig;vner, s&aring; grafen viser udelukkende skilsmisse.
+    </p>
+  </header>
+
+  <section class="chart-section">
+    <div class="chart-container" id="chartContainer"></div>
+    <div class="tooltip" id="tooltip">
+      <div class="tooltip-year" id="ttYear"></div>
+      <div class="tooltip-value" id="ttValue"></div>
+      <div class="tooltip-detail" id="ttDetail"></div>
+    </div>
+  </section>
+
+  <div class="caveat-banner">
+    <strong>Vigtigt forbehold:</strong> Nyere &aring;rgange har naturligt h&oslash;jere andel &laquo;stadig gift&raquo;,
+    fordi de har haft f&aelig;rre &aring;r til at blive skilt. 2021-&aring;rgangen har kun haft &eacute;t &aring;r, mens 1970-&aring;rgangen har haft 51 &aring;r.
+    Kurven viser alts&aring; <strong>status pr. i dag</strong> &mdash; ikke en forudsigelse af, hvor mange der ender med at blive skilt.
+  </div>
+
+  <div class="insight-strip">
+    <div class="insight-card">
+      <div class="insight-number">44,7%</div>
+      <div class="insight-desc">Gift i 1971 &mdash; det h&aring;rdeste &aring;r. Over halvdelen er skilt efter 50 &aring;r</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-number">57,9%</div>
+      <div class="insight-desc">Gift i 2000 &mdash; efter 21 &aring;r er 58% stadig sammen</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-number">74,4%</div>
+      <div class="insight-desc">Gift i 2010 &mdash; tre ud af fire er stadig gift efter 11 &aring;r</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-number">36.376</div>
+      <div class="insight-desc">Vielser i 1970 &mdash; det &aring;r med flest vielser i datasættet</div>
+    </div>
+  </div>
+
+  <div class="source">
+    Kilde: Danmarks Statistik, tabel <a href="https://www.statistikbanken.dk/OPLAEGT" target="_blank">OPLAEGT</a>
+    &mdash; &laquo;&AElig;gteskaber efter vielses&aring;r, &aelig;gteskabets varighed, &aelig;gteskabsopl&oslash;sning og tid&raquo;, observationsår 2023.<br>
+    Beregning: % ikke skilt = tilbagev&aelig;rende &aelig;gteskaber &divide; (tilbagev&aelig;rende + skilte), s&aring; d&oslash;dsfald indg&aring;r hverken i t&aelig;ller eller n&aelig;vner.
+  </div>
+</div>
+
+<script>
+// ===================================================================
+// OFFICIAL DATA: Danmarks Statistik, OPLAEGT table, observed 2023
+// Each cohort measured at duration = 2023 - marriage year
+// pct = remaining / (remaining + divorced_count) × 100
+// ===================================================================
+const DATA = [
+  {year:1970, dur:51, orig:37855, rem:12586, div10k:3641, pct:47.7},
+  {year:1971, dur:50, orig:35984, rem:11568, div10k:3985, pct:44.7},
+  {year:1972, dur:49, orig:34087, rem:11181, div10k:3980, pct:45.2},
+  {year:1973, dur:48, orig:33111, rem:10959, div10k:4097, pct:44.7},
+  {year:1974, dur:47, orig:35238, rem:11739, div10k:4099, pct:44.8},
+  {year:1975, dur:46, orig:33257, rem:11460, div10k:4105, pct:45.6},
+  {year:1976, dur:45, orig:32683, rem:11234, div10k:4168, pct:45.2},
+  {year:1977, dur:44, orig:33605, rem:11893, div10k:4229, pct:45.6},
+  {year:1978, dur:43, orig:30508, rem:11037, div10k:4206, pct:46.2},
+  {year:1979, dur:42, orig:29882, rem:10965, div10k:4248, pct:46.3},
+  {year:1980, dur:41, orig:28693, rem:10748, div10k:4224, pct:47.0},
+  {year:1981, dur:40, orig:27623, rem:10377, div10k:4257, pct:46.9},
+  {year:1982, dur:39, orig:26634, rem:10142, div10k:4297, pct:47.0},
+  {year:1983, dur:38, orig:29428, rem:11728, div10k:4174, pct:48.8},
+  {year:1984, dur:37, orig:31209, rem:12679, div10k:4182, pct:49.3},
+  {year:1985, dur:36, orig:32503, rem:13366, div10k:4262, pct:49.1},
+  {year:1986, dur:35, orig:34210, rem:14150, div10k:4260, pct:49.3},
+  {year:1987, dur:34, orig:34883, rem:14675, div10k:4302, pct:49.4},
+  {year:1988, dur:33, orig:36014, rem:15564, div10k:4331, pct:49.9},
+  {year:1989, dur:32, orig:35407, rem:15637, div10k:4273, pct:50.8},
+  {year:1990, dur:31, orig:36202, rem:16262, div10k:4236, pct:51.5},
+  {year:1991, dur:30, orig:35820, rem:16288, div10k:4210, pct:51.9},
+  {year:1992, dur:29, orig:36253, rem:17039, div10k:4225, pct:52.7},
+  {year:1993, dur:28, orig:35321, rem:16820, div10k:4131, pct:53.5},
+  {year:1994, dur:27, orig:38967, rem:19333, div10k:3998, pct:55.4},
+  {year:1995, dur:26, orig:38414, rem:19189, div10k:3996, pct:55.6},
+  {year:1996, dur:25, orig:39223, rem:19940, div10k:3990, pct:56.0},
+  {year:1997, dur:24, orig:37553, rem:19279, div10k:3982, pct:56.3},
+  {year:1998, dur:23, orig:38203, rem:20003, div10k:3949, pct:57.0},
+  {year:1999, dur:22, orig:38979, rem:20486, div10k:3989, pct:56.9},
+  {year:2000, dur:21, orig:41237, rem:22177, div10k:3912, pct:57.9},
+  {year:2001, dur:20, orig:38460, rem:21157, div10k:3788, pct:59.2},
+  {year:2002, dur:19, orig:38091, rem:22252, div10k:3508, pct:62.5},
+  {year:2003, dur:18, orig:36214, rem:21893, div10k:3342, pct:64.4},
+  {year:2004, dur:17, orig:38894, rem:24071, div10k:3260, pct:65.5},
+  {year:2005, dur:16, orig:37612, rem:23891, div10k:3144, pct:66.9},
+  {year:2006, dur:15, orig:38193, rem:24629, div10k:3090, pct:67.6},
+  {year:2007, dur:14, orig:39626, rem:26468, div10k:2937, pct:69.5},
+  {year:2008, dur:13, orig:40388, rem:27731, div10k:2797, pct:71.1},
+  {year:2009, dur:12, orig:36015, rem:25250, div10k:2707, pct:72.1},
+  {year:2010, dur:11, orig:33712, rem:24467, div10k:2499, pct:74.4},
+  {year:2011, dur:10, orig:29952, rem:22491, div10k:2277, pct:76.7},
+  {year:2012, dur:9, orig:31436, rem:24224, div10k:2104, pct:78.6},
+  {year:2013, dur:8, orig:30376, rem:24139, div10k:1926, pct:80.5},
+  {year:2014, dur:7, orig:31049, rem:25281, div10k:1766, pct:82.2},
+  {year:2015, dur:6, orig:31496, rem:26472, div10k:1571, pct:84.3},
+  {year:2016, dur:5, orig:33210, rem:28876, div10k:1305, pct:86.9},
+  {year:2017, dur:4, orig:33827, rem:30318, div10k:1078, pct:89.3},
+  {year:2018, dur:3, orig:34540, rem:31810, div10k:856, pct:91.5},
+  {year:2019, dur:2, orig:32563, rem:31006, div10k:577, pct:94.3},
+  {year:2020, dur:1, orig:29827, rem:29149, div10k:356, pct:96.5},
+  {year:2021, dur:0, orig:29358, rem:29358, div10k:147, pct:98.6},
+];
+
+const ANNOTATIONS = [
+  { year:1973, label:'44,7%', sublabel:'Bundpunkt \u00b7 48 \u00e5r', side:'below' },
+  { year:2000, label:'57,9%', sublabel:'21 \u00e5r', side:'above' },
+  { year:2010, label:'74,4%', sublabel:'11 \u00e5r', side:'above' },
+];
+
+function buildChart() {
+  const el = document.getElementById('chartContainer');
+  const r = el.getBoundingClientRect();
+  const W = r.width, H = r.height;
+  const pad = { top:48, right:28, bottom:52, left:50 };
+  const cw = W - pad.left - pad.right, ch = H - pad.top - pad.bottom;
+
+  const xMin = 1968, xMax = 2023;
+  const yMin = 40, yMax = 100;
+  const sx = y => pad.left + ((y - xMin) / (xMax - xMin)) * cw;
+  const sy = p => pad.top + ((yMax - p) / (yMax - yMin)) * ch;
+
+  // Catmull-Rom spline
+  function catmull(pts, t=.3) {
+    const segs = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(i-1,0)], p1 = pts[i], p2 = pts[i+1], p3 = pts[Math.min(i+2,pts.length-1)];
+      const c1x = p1[0]+(p2[0]-p0[0])*t/3, c1y = p1[1]+(p2[1]-p0[1])*t/3;
+      const c2x = p2[0]-(p3[0]-p1[0])*t/3, c2y = p2[1]-(p3[1]-p1[1])*t/3;
+      if (i===0) segs.push(`M${p1[0].toFixed(1)},${p1[1].toFixed(1)}`);
+      segs.push(`C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`);
+    }
+    return segs.join(' ');
+  }
+
+  const pts = DATA.map(d => [sx(d.year), sy(d.pct)]);
+  const linePath = catmull(pts);
+  const baseY = sy(yMin);
+  const areaPath = linePath + ` L${pts[pts.length-1][0].toFixed(1)},${baseY} L${pts[0][0].toFixed(1)},${baseY} Z`;
+
+  let s = `<svg viewBox="0 0 ${W} ${H}">`;
+  s += `<defs>`;
+  s += `<linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f0c040" stop-opacity=".12"/><stop offset="100%" stop-color="#f0c040" stop-opacity=".01"/></linearGradient>`;
+  s += `<filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  s += `</defs>`;
+
+  // Y grid + labels
+  for (let y = 40; y <= 100; y += 10) {
+    const py = sy(y);
+    s += `<line x1="${pad.left}" y1="${py}" x2="${W-pad.right}" y2="${py}" class="grid-line"/>`;
+    s += `<text x="${pad.left-10}" y="${py+4}" class="y-label" text-anchor="end">${y}%</text>`;
+  }
+
+  // X labels
+  for (let yr = 1970; yr <= 2020; yr += 5) {
+    const px = sx(yr);
+    s += `<line x1="${px}" y1="${pad.top}" x2="${px}" y2="${H-pad.bottom}" class="grid-line" stroke-dasharray="2 4" opacity=".15"/>`;
+    s += `<text x="${px}" y="${H-pad.bottom+20}" class="x-label" text-anchor="middle">${yr}</text>`;
+  }
+
+  // 50% reference line
+  const y50 = sy(50);
+  s += `<line x1="${pad.left}" y1="${y50}" x2="${W-pad.right}" y2="${y50}" stroke="#f0c04022" stroke-width="1" stroke-dasharray="6 4"/>`;
+  s += `<text x="${W-pad.right+4}" y="${y50+4}" style="font-family:var(--mono);font-size:9px;fill:#f0c04055">50%</text>`;
+
+  // Area fill + line
+  s += `<path d="${areaPath}" fill="url(#ag)" class="area-fill"/>`;
+  s += `<path d="${linePath}" class="data-line line-main" filter="url(#gl)"/>`;
+
+  // Data dots
+  DATA.forEach((d, i) => {
+    const cx = sx(d.year), cy = sy(d.pct);
+    const del = 2.0 + i * .02;
+    s += `<circle cx="${cx}" cy="${cy}" r="2.5" fill="var(--accent)" opacity="0" style="animation:fadeIn .3s ease ${del}s forwards"/>`;
+  });
+
+  // Annotations with arrows
+  ANNOTATIONS.forEach((ann, idx) => {
+    const d = DATA.find(d => d.year === ann.year);
+    if (!d) return;
+    const cx = sx(d.year), cy = sy(d.pct);
+    const del = 2.6 + idx * .35;
+    const above = ann.side === 'above';
+    const textY = above ? cy - 62 : cy + 48;
+    const arrowStart = above ? textY + 14 : textY - 30;
+    const arrowEnd = above ? cy - 8 : cy + 8;
+
+    s += `<g class="ann-group" style="animation:fadeIn .5s ease ${del}s forwards">`;
+    // Arrow line
+    s += `<line x1="${cx}" y1="${arrowStart}" x2="${cx}" y2="${arrowEnd}" class="ann-line-svg"/>`;
+    // Arrow head
+    const as = 3.5;
+    if (above) {
+      s += `<polygon points="${cx},${arrowEnd} ${cx-as},${arrowEnd-as*1.6} ${cx+as},${arrowEnd-as*1.6}" fill="var(--text-dim)" opacity=".5"/>`;
+    } else {
+      s += `<polygon points="${cx},${arrowEnd} ${cx-as},${arrowEnd+as*1.6} ${cx+as},${arrowEnd+as*1.6}" fill="var(--text-dim)" opacity=".5"/>`;
+    }
+    // Dot
+    s += `<circle cx="${cx}" cy="${cy}" r="5" fill="var(--accent)" class="ann-dot"/>`;
+    // Year pill
+    const pillY = above ? textY - 6 : textY - 28;
+    s += `<rect x="${cx-22}" y="${pillY}" width="44" height="17" rx="8" fill="var(--accent)"/>`;
+    s += `<text x="${cx}" y="${pillY+12}" text-anchor="middle" style="font-family:var(--mono);font-size:10.5px;font-weight:500;fill:var(--bg)">${d.year}</text>`;
+    // Value
+    const valY = above ? textY + 24 : textY - 8;
+    s += `<text x="${cx}" y="${valY}" text-anchor="middle" style="font-family:var(--mono);font-size:18px;font-weight:500;fill:var(--text)">${ann.label}</text>`;
+    s += `<text x="${cx}" y="${valY+14}" text-anchor="middle" style="font-size:10px;fill:var(--text-dim)">${ann.sublabel}</text>`;
+    s += `</g>`;
+  });
+
+  // Hover elements
+  s += `<line id="hl" x1="0" y1="${pad.top}" x2="0" y2="${H-pad.bottom}" class="hover-line"/>`;
+  s += `<circle id="hd" cx="0" cy="0" r="5.5" class="hover-dot"/>`;
+  s += `<rect x="${pad.left}" y="${pad.top}" width="${cw}" height="${ch}" fill="transparent" id="hr" style="cursor:crosshair"/>`;
+  s += `</svg>`;
+  el.innerHTML = s;
+
+  // Hover interactivity
+  const hr = document.getElementById('hr');
+  const hl = document.getElementById('hl');
+  const hd = document.getElementById('hd');
+  const tt = document.getElementById('tooltip');
+  const ttY = document.getElementById('ttYear');
+  const ttV = document.getElementById('ttValue');
+  const ttD = document.getElementById('ttDetail');
+
+  function handleMove(clientX, clientY) {
+    const svgR = el.querySelector('svg').getBoundingClientRect();
+    const mx = (clientX - svgR.left) / svgR.width * W;
+    if (mx < pad.left || mx > W - pad.right) { hideHover(); return; }
+
+    const yr = xMin + ((mx - pad.left) / cw) * (xMax - xMin);
+    let closest = DATA[0], minD = Infinity;
+    DATA.forEach(d => { const dist = Math.abs(d.year - yr); if (dist < minD) { minD = dist; closest = d; } });
+
+    const cx = sx(closest.year), cy = sy(closest.pct);
+    hl.setAttribute('x1', cx); hl.setAttribute('x2', cx); hl.style.opacity = '1';
+    hd.setAttribute('cx', cx); hd.setAttribute('cy', cy); hd.style.opacity = '1';
+
+    const divCount = Math.round(closest.orig * closest.div10k / 10000);
+    ttY.textContent = `GIFT I ${closest.year}`;
+    ttV.textContent = `${closest.pct}% ikke skilt`;
+    ttD.innerHTML = `${closest.orig.toLocaleString('da-DK')} vielser &middot; ${closest.rem.toLocaleString('da-DK')} stadig gift<br>${divCount.toLocaleString('da-DK')} skilt &middot; observeret i ${closest.dur} \u00e5r`;
+
+    const tx = clientX - el.getBoundingClientRect().left;
+    const ty = (cy / H) * el.getBoundingClientRect().height;
+    tt.style.left = (tx > el.getBoundingClientRect().width - 240 ? tx - 230 : tx + 16) + 'px';
+    tt.style.top = (ty - 50) + 'px';
+    tt.classList.add('visible');
+  }
+
+  function hideHover() {
+    hl.style.opacity = '0'; hd.style.opacity = '0'; tt.classList.remove('visible');
+  }
+
+  hr.addEventListener('mousemove', e => handleMove(e.clientX, e.clientY));
+  hr.addEventListener('mouseleave', hideHover);
+  hr.addEventListener('touchmove', e => { e.preventDefault(); handleMove(e.touches[0].clientX, e.touches[0].clientY); }, {passive:false});
+  hr.addEventListener('touchend', hideHover);
+}
+
+buildChart();
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(buildChart, 200); });
+</script>
+</body>
+</html>
